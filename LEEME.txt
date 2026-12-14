@@ -1,0 +1,132 @@
+PORTAFOLIO DIGITAL SENA
+=======================
+
+EJECUCIÓN
+---------
+Requiere Node.js 24.10 o posterior.
+
+  npm ci
+  npm run build
+  npm run db:migrate
+  npm start
+
+Express sirve el sitio en la raíz y la API bajo /api. Publica el servidor Node
+completo en el hosting; no alojes el HTML por separado en un hosting estático.
+El catálogo público se carga sin sesión. Las demás vistas exigen una sesión
+servidor-servidor con cookie HttpOnly.
+
+BASE DE DATOS Y CUENTAS
+-----------------------
+La migración 001 crea el catálogo público. La migración 002 define el esquema
+privado, además de sesiones seguras, control de intentos y almacenamiento de
+evidencias.
+
+No se importan cuentas, hashes SHA-256 ni registros personales de demostración.
+Las contraseñas nuevas se almacenan con scrypt; las sesiones se guardan en la
+base de datos como hashes de tokens aleatorios. El primer
+administrador se crea una sola vez desde un entorno seguro:
+
+  BOOTSTRAP_ADMIN_DOCUMENT=...
+  BOOTSTRAP_ADMIN_NAME=...
+  BOOTSTRAP_ADMIN_EMAIL=...
+  BOOTSTRAP_ADMIN_PASSWORD=...
+  npm run db:create-admin
+
+Configura esas variables localmente o como secretos temporales del hosting. No
+las escribas en el código ni en el repositorio. Después de crear la cuenta,
+elimínalas del entorno. El administrador puede crear cuentas de instructor y
+coordinador; el instructor puede crear cuentas de aprendiz. No se crean claves
+temporales conocidas ni se importan las contraseñas del prototipo.
+
+Para registrar un instructor debe existir al menos una sede activa. Crea o
+activa la sede desde la sección Sedes y luego vuelve a Cuentas e instructores.
+No hay un script de terminal para crear cuentas de prueba: usa los formularios
+autenticados para conservar las validaciones y permisos del sistema.
+
+Los usuarios pueden cambiar su contraseña autenticándose. Un administrador
+puede restablecer las contraseñas de las cuentas. No hay envío de correo ni
+recuperación automática por email configurados.
+
+Las evidencias se cargan mediante la API privada y se almacenan en PostgreSQL,
+con límite de 10 MB por archivo. El acceso a los archivos comprueba la sesión y
+el rol/perfil antes de permitir su descarga.
+
+VARIABLES DEL HOSTING
+---------------------
+Obligatorias para el servidor:
+  DATABASE_URL             URL pooled de Neon para consultas de la aplicación.
+  DATABASE_URL_UNPOOLED    URL directa de Neon; úsala en el comando de migración.
+
+Opcionales:
+  PORT                     Lo define normalmente el proveedor de hosting.
+  FRONTEND_ORIGINS         Orígenes HTTPS exactos, separados por comas. Déjalo
+                           vacío si Express sirve frontend y API en el mismo
+                           dominio (configuración recomendada).
+
+DESPLIEGUE
+----------
+1. Añade DATABASE_URL y DATABASE_URL_UNPOOLED como secretos del servicio Node.
+2. Usa `npm ci` para instalar y `npm run build` como comprobación de compilación.
+3. Ejecuta `npm run db:migrate` como paso de release/deploy.
+4. Usa `npm start` como comando de arranque.
+5. Crea la cuenta inicial con `npm run db:create-admin` una sola vez y elimina
+   sus cuatro variables BOOTSTRAP_ADMIN_* del entorno.
+6. En la aplicación, crea una sede activa y después un instructor asociado.
+7. Crea un programa para la sede, una ficha con ese programa y el instructor
+   jefe, y luego las competencias asignadas al instructor. El instructor puede
+   iniciar sesión y añadir aprendices a sus fichas desde la sección Mis fichas.
+
+Los datos históricos de base_de_datos/ se excluyen del repositorio público y no
+se sirven como contenido estático. No habilites un servidor estático con la raíz
+del proyecto.
+
+DOCUMENTACIÓN PARA REVISIÓN
+--------------------------
+Consulta docs/requisitos-actualizados.md, docs/manual-usuario.md,
+docs/manual-tecnico-operacion.md y docs/plan-de-pruebas.md. Las capturas
+pendientes y sus reglas de redacción están en docs/capturas/README.md.
+
+
+ASISTENTE DOCUMENTAL RAG
+------------------------
+La migración 005 habilita pgvector y crea material_chunks. Los materiales PDF,
+DOCX y TXT publicados por un instructor se almacenan en PostgreSQL, se extrae
+su texto, se divide en fragmentos con solapamiento y se indexan embeddings.
+El asistente recupera los fragmentos semánticamente más cercanos y genera una
+respuesta con el modelo de chat. Las consultas respetan visibilidad, propiedad
+del instructor y ficha del aprendiz.
+
+Configura estas variables como secretos del servidor (no en el frontend):
+  AI_API_BASE_URL       Base URL compatible con la API de OpenAI, por ejemplo
+                        la URL del proveedor terminada en /v1.
+  AI_API_KEY            Clave privada del proveedor.
+  AI_CHAT_MODEL         Identificador del modelo de chat.
+  AI_EMBEDDING_MODEL    Identificador del modelo de embeddings.
+
+El esquema actual usa vector(1536): selecciona un modelo de embeddings que
+devuelva exactamente 1536 dimensiones. Ejecuta `npm install` para instalar
+pdf-parse y mammoth, y luego `npm run db:migrate`. Sin las variables de IA el
+resto de la plataforma sigue funcionando, pero la indexación y el chat RAG no.
+
+PUBLICACIÓN DE DOCUMENTOS
+-------------------------
+En Portafolio docente, Publicar material permite seleccionar desde el
+explorador nativo o arrastrar PDF, DOCX y TXT (máximo 20 MB). Se presenta el
+nombre, tamaño y tipo antes de enviar. La publicación extrae texto e indexa el
+documento; si falla la extracción o el proveedor de embeddings, no se confirma
+la publicación. Los archivos se guardan en PostgreSQL y se descargan mediante
+una ruta autenticada con comprobación de permisos.
+
+SEGURIDAD Y OPERACIÓN
+---------------------
+El archivo `.env` del ZIP de origen fue excluido de esta entrega. Copia
+`.env.example` a `.env.local` y completa los valores localmente. Nunca publiques
+`.env.local`, claves de IA, URLs de conexión ni credenciales de bootstrap.
+La migración 005 requiere que Neon tenga disponible la extensión pgvector.
+
+
+DESPLIEGUE EN RENDER
+--------------------
+Consulta README-RENDER.md. El archivo render.yaml configura el Web Service,
+la compilación, el arranque, la comprobación de salud y las variables del RAG.
+El repositorio debe contener los archivos de esta carpeta directamente en su raíz.

@@ -1,0 +1,23 @@
+{
+  "engines": {
+    "node": ">=24.10.0 <25"
+  },
+  "scripts": {
+    "build": "node --check server/index.js && node --check server/db.js && node --check server/private.js && node --check server/rag.js && node --check scripts/check-db.js && node --check scripts/migrate.js && node --check scripts/create-admin.js && node --check scripts/stress-readonly.js && node --check app.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.js",
+    "test:load:readonly": "node scripts/stress-readonly.js",
+    "db:check": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-db.js",
+    "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.js",
+    "db:create-admin": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/create-admin.js"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3",
+    "mammoth": "^1.9.1",
+    "pdf-parse": "^1.1.1"
+  }
+}
